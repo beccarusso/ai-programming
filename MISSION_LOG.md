@@ -126,3 +126,28 @@ For experiment 5, I removed the causal mask from the attention head, plotted the
 
 3. **Why must the mask be applied before softmax?**
    The mask must be applied before softmax because softmax turns `-inf` into exactly zero weight. It then renormalizes the remaining positions so each row still sums to 1. If the mask were applied after softmax, the future positions would already have taken some of the probability, and zeroing them afterward would leave rows that don't sum to 1. Masking first means the future gets no weight at all.
+
+## Mission 06: Assemble the Transformer
+
+### Checkpoint evidence
+
+The model (n_embd=128, 4 heads, 4 layers, dropout 0.15) produced logits of shape (64, 128, 65) = (batch, time, vocabulary). The initial loss was 4.183, which is finite and close to ln(65) for an untrained model. The model has 824,897 parameters.
+
+![Mission 6 checkpoint](mission_evidence/mission06_checkpoint_gpt_forward.png)
+
+### Experiment
+
+![Mission 6 parameter counts for 1, 2, and 4 layers](mission_evidence/mission06_experiment_parameter_counts.png)
+
+For experiment 6, I created the Transformer with 1, 2, and 4 layers (all with n_embd=128 and 4 heads) and printed the parameter counts without training. The numbers were 231,233 for 1 layer, 429,121 for 2 layers, and 824,897 for 4 layers. What did grow: the parameters inside the blocks grow by 197,888 for every layer added (attention, feed-forward, and layer norms). What didn't grow: the 33,345 parameters outside the blocks stayed the same (embeddings, final layer norm, and output head). I predict the 4-layer model will train the slowest because every step passes the data through each block in sequence, so there is about 4× the block computation compared with the 1-layer model, as well as more parameters to update and more GPU memory used. Depth adds parameters and compute linearly, so more layers means a bigger, slower model per step.
+
+### Questions
+
+1. **Why does one attention head need multiple heads (multi-head attention)?**
+   We use multiple heads because one head produces a single attention pattern per position, so it has to decide what to focus on all at once. Conversely, several heads run in parallel, and each can learn a different pattern, such as the previous character, the speaker name, or the start of a line. The outputs are concatenated and mixed by a projection layer, so the model combines several views. My model had 128 dimensions split into 4 heads of 32 each.
+
+2. **What is the role of the feed-forward layer compared to attention?**
+   The feed-forward layer works on each position's vector separately and expands to 4× the width (128 to 512) and back, which gives the model extra capacity to compute. It's where the model processes and transforms what attention gathered, while attention moves information between positions. It decides which earlier characters matter for the current one.
+
+3. **What is the purpose of residual connections?**
+   Residual connections add the block's input back to its output (`x = x + ...`). Additionally, information can pass through unchanged if a layer has nothing to add, so earlier signals aren't lost. Also, gradients can flow back through the shortcut during backpropagation, which keeps deep models from becoming hard to train, which is what makes stacking many layers practical.
