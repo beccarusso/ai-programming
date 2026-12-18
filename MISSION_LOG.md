@@ -74,3 +74,28 @@ I trained two bigram models with the same seed (1337), one for 20 steps and one 
 
 3. **What are the five important actions in the training loop?**
    The five key actions are: (1) get a batch of inputs and targets (`get_batch`); (2) forward pass: compute the logits and the loss; (3) clear old gradients (`zero_grad`); (4) backpropagate (`loss.backward()`); (5) update the weights (`optimizer.step()`).
+
+## Mission 04: Give It a Memory
+
+### Checkpoint evidence
+
+The shapes matched the expected structure: token IDs (64, 128) = (batch, time); token vectors (64, 128, 64) = (batch, time, embedding); context vectors (64, 128, 64); logits (64, 128, 65) = (batch, time, vocabulary).
+
+![Mission 4 checkpoint shapes](mission_evidence/mission04_checkpoint_shapes.png)
+
+### Experiment
+
+![Mission 4 experiment: identity vs causal](mission_evidence/mission04_experiment_identity_vs_causal.png)
+
+I trained two models with the same seed and steps, one using causal averaging and one using an identity matrix, and generated 300 characters from the same "ROMEO:" prompt. Causal averaging ended with a train loss of 3.122 and a validation loss of 3.168, while identity ended with 2.464 and 2.495, so identity was better on both. Its text also had more line breaks and word-like chunks, while the causal output was mostly scrambled. I was surprised by this, because I expected more context to help. Causal averaging gives every earlier character equal weight, which also dilutes the current character's signal. The identity matrix keeps only the current character, which is what next-character prediction mostly depends on here. Context only helps if the model can choose which positions matter, which is what attention should add.
+
+### Questions
+
+1. **Why is a token ID not enough? Why do we need embeddings?**
+   A token ID isn't enough because an ID is an arbitrary number with no meaning. Additionally, an embedding is a learned vector, so similar characters can end up with similar vectors. Consequently, a single number can't carry any information about how a character is used, but a 64-number vector can be changed during training to capture that.
+
+2. **Why is position information necessary?**
+   Position information is necessary because without position, the model can't tell the order. For example, "dog bites man" and "man bites dog" use the same tokens in a different order.
+
+3. **What does the lower-triangular matrix enforce?**
+   The lower-triangular matrix enforces that each position can only use itself and earlier positions. This stops the model from peeking at future characters, which would be cheating.
