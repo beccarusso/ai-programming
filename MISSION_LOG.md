@@ -99,3 +99,30 @@ I trained two models with the same seed and steps, one using causal averaging an
 
 3. **What does the lower-triangular matrix enforce?**
    The lower-triangular matrix enforces that each position can only use itself and earlier positions. This stops the model from peeking at future characters, which would be cheating.
+
+## Mission 05: Teach It What Matters
+
+### Checkpoint evidence
+
+The attention map from one untrained causal head is lower triangular: everything above the diagonal has zero weight, and each row spreads its weight over itself and earlier positions.
+
+![Mission 5 attention map](mission_evidence/mission05_checkpoint_attention_map.png)
+
+### Experiment
+
+![Mission 5 attention map with no causal mask](mission_evidence/mission05_experiment_no_mask_map.png)
+
+![Mission 5 loss with and without the mask](mission_evidence/mission05_experiment_loss_with_without_mask.png)
+
+For experiment 5, I removed the causal mask from the attention head, plotted the attention map, and then trained two small attention models, one with the mask and one without, using the same seed. With the mask, the map was lower triangular, with zero weight above the diagonal. Without it, the map was a full square, so positions could attend to later ones. With the mask, the train and validation losses were about 2.499 and 2.518. Without it, both dropped to 0.024. This is because without the mask, each position can see the next character, which is the answer it's trying to predict, so the model copies it instead of learning. A suspiciously low loss should make me check for leakage before I trust the model.
+
+### Questions
+
+1. **What are query, key, and value in one sentence each?**
+   The query is what the current position is looking for, the key is what each position offers to be matched against, and the value is the information that gets passed along when a position is attended to. The query–key match decides how much weight each position gets. Then, the values are what get mixed together.
+
+2. **Why do we scale the dot products by `head_size ** -0.5`?**
+   We scale the dot products by `head_size ** -0.5` because dot products get larger as the head size grows. Large scores make softmax saturate, therefore almost all the weight goes to one position and the gradients become tiny. Scaling keeps the scores in a moderate range so the attention stays spread out and stays trainable.
+
+3. **Why must the mask be applied before softmax?**
+   The mask must be applied before softmax because softmax turns `-inf` into exactly zero weight. It then renormalizes the remaining positions so each row still sums to 1. If the mask were applied after softmax, the future positions would already have taken some of the probability, and zeroing them afterward would leave rows that don't sum to 1. Masking first means the future gets no weight at all.
