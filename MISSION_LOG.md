@@ -49,3 +49,28 @@ With BLOCK_SIZE 8 the batch shape was (64, 8) and the row was `'\nSOMERSE'`. At 
 
 3. **What does BLOCK_SIZE control, and what does BATCH_SIZE control?**
    BLOCK_SIZE controls how many characters long each example is, which is the context length. BATCH_SIZE is how many examples are processed at once, seen in the shapes (64, 8) and (64, 64).
+
+## Mission 03: Make It Speak Badly
+
+### Checkpoint evidence
+
+The loss fell during training (step 0: 4.72, step 100: 3.52, step 200: 2.93, step 300: 2.67, step 400: 2.55). Generation ran without shape errors. Before training the output was random symbols; after training it had spaces, line breaks, and punctuation.
+
+![Mission 3 before and after training](mission_evidence/mission03_checkpoint_before_after_training.png)
+
+### Experiment
+
+![Mission 3 experiment: 20 vs 500 steps](mission_evidence/mission03_experiment_20_vs_500_steps.png)
+
+I trained two bigram models with the same seed (1337), one for 20 steps and one for 500. I generated 300 characters from the same "ROMEO:" prompt with the same sampling seed (42). After 20 steps, the final loss was 4.442 and the output was still essentially random. It had capitals, lowercase, and symbols ($, ;, !) mixed together, and there were no recognizable words. After 500 steps, the final loss was 2.529 and the output looked more like text. Spaces and line breaks appeared, so there were separate lines, which often started with a capital and ended with a period or a "!". Short word-like chunks showed up ("tis", "te", "mod", "thand"), and common letter pairs became more plausible. What's still wrong is that words are mostly garbled and stray symbols (&, $) remain. Dialogue structure like "NAME:" only appears by accident. This is because a bigram sees only the one previous character, so it learns which characters tend to follow which, but not whole words or sentences.
+
+### Questions
+
+1. **Why build a bigram model first when we know it will be bad?**
+   We build a bigram model first because it's the simplest language model, which predicts the next character only from the current one. It gives us a working pipeline (data, loss, training loop, generation) before we add complexity. This is great to be used as a baseline, as later models can be compared against it to show what attention and Transformers add. Additionally, if something breaks, a simple model is easier to debug. For example, my loss fell from 4.72 to about 2.5, but the text was still garbled.
+
+2. **What are logits?**
+   Logits are the model's raw guesses for the next character, one per vocabulary entry (65 of them in this experiment), before they're turned into probabilities. Softmax converts them into probabilities. Training compares them with the true next character through the loss. At generation time, the model samples from the probabilities.
+
+3. **What are the five important actions in the training loop?**
+   The five key actions are: (1) get a batch of inputs and targets (`get_batch`); (2) forward pass: compute the logits and the loss; (3) clear old gradients (`zero_grad`); (4) backpropagate (`loss.backward()`); (5) update the weights (`optimizer.step()`).
