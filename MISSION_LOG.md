@@ -151,3 +151,44 @@ For experiment 6, I created the Transformer with 1, 2, and 4 layers (all with n_
 
 3. **What is the purpose of residual connections?**
    Residual connections add the block's input back to its output (`x = x + ...`). Additionally, information can pass through unchanged if a layer has nothing to add, so earlier signals aren't lost. Also, gradients can flow back through the shortcut during backpropagation, which keeps deep models from becoming hard to train, which is what makes stacking many layers practical.
+
+## Mission 07: Bring It to Life
+
+### Checkpoint evidence
+
+- **Losses are finite and improve.** Training loss fell from 4.178 to 1.645 and validation loss from 4.175 to 1.819 over 1,500 steps (59 seconds on the T4).
+- **Generation stays inside the context window.** `generate` crops the input to the last `block_size` characters at every step, and all samples ran without errors.
+- **Temperature changes the samples.** Temperature 0.5 was more repetitive, and 1.3 produced more broken words.
+- **The checkpoint saved successfully.** `lera_lm_checkpoint.pt` (4.4 MB) is in this repository. It contains the model weights, model config, vocabulary, prompt, loss history, and seed.
+- **Base model, not a chatbot.** See question 3 below.
+
+![Training and validation loss](mission_evidence/mission07_training_loss_curve.png)
+
+![Checkpoint saved](mission_evidence/mission07_checkpoint_saved.png)
+
+![Temperature 0.5 and 0.9](mission_evidence/mission07_temperature_05_and_09.png)
+
+![Temperature 0.9 and 1.3](mission_evidence/mission07_temperature_09_and_13.png)
+
+### Experiment
+
+Stage 1 (random Transformer) and stage 2 (trained bigram):
+
+![Stage 1 random and stage 2 bigram](mission_evidence/mission07_stage1_random_stage2_bigram.png)
+
+Stage 3 (trained Transformer):
+
+![Stage 3 trained Transformer](mission_evidence/mission07_stage3_trained_transformer.png)
+
+For experiment 7, I generated text from the same "ROMEO:" prompt and seed (42) with a random Transformer, the trained bigram, and the trained Transformer. The random Transformer produced pure noise with no spaces or words. The bigram had spaces, line breaks, and a few word-like chunks; however, most words were garbled. The trained Transformer consistently produced speaker labels like "ROMEO:" followed by short lines and used real words like "wound" and "prince", though it still invented words like "thappy", which aren't real words. At temperature 0.5 it also repeated words (for example, "that that the"). Its final train and validation losses were 1.645 and 1.819, compared with about 2.5 for the bigram. Each stage improved the text, but the Transformer is still only predicting the next character, not understanding meaning.
+
+### Questions
+
+1. **What three questions must training answer? (What proves training worked?)**
+   Training has to answer three questions: (1) Is the loss going down? (2) Is the validation loss improving too? (3) Does the generated text actually look better? For loss, my model fell from about 4.18 to 1.645 on training data. Regarding validation loss improvement, my model went from 4.175 to 1.819, which shows the model generalizes to text it hasn't trained on, not just memorizes. Validation improved more slowly than training, which could be an early sign of overfitting.
+
+2. **What does temperature change, and what does it not change?**
+   Temperature changes how the next character is sampled: low temperature makes the probabilities sharper, so the model picks the most likely characters (safer, more repetitive). High temperature flattens them, so the output is more varied and more error-prone. It doesn't change the model's weights or what the model learned. It only affects sampling at generation time. For example, in my runs there were repeated words at 0.5 ("that that the"), and 1.3 produced more broken words ("neweetss", "wulore").
+
+3. **Why is this a base model, not a chatbot?**
+   This is a base model, not a chatbot because it was only trained to predict the next character in Tiny Shakespeare by continuing text. It wasn't trained on instructions or conversations, so it can't follow a request or answer a question. If you give it a prompt, it just continues in Shakespeare's style (a chatbot would need extra training, like instruction tuning, on top of a base model).
